@@ -1,14 +1,20 @@
 /**
  * Ramadan Countdown Calculator
- * Calculates days remaining until Ramadan
- * Works for any year - automatically determines Ramadan start date
+ * Author: adoxalim
+ * Repo: https://github.com/adoxalim/ramadan-countdown
+ *
+ * Usage:
+ *   <script src="https://raw.githubusercontent.com/adoxalim/ramadan-countdown/main/ramadan-countdown.js"></script>
+ *   <script>
+ *     const result = RamadanCountdown.getRamadanCountdown();
+ *     console.log(result.daysRemaining);
+ *   </script>
  */
 
-(function(global) {
+(function (global) {
   'use strict';
 
-  // Approximate Gregorian dates for Ramadan 1st (based on expected lunar calendar)
-  // These are estimates - actual dates depend on moon sighting
+  // Estimated Gregorian dates for 1st of Ramadan (may vary by ±1 day depending on moon sighting)
   const RAMADAN_DATES = {
     2024: '2024-03-11',
     2025: '2025-03-01',
@@ -24,83 +30,98 @@
     2035: '2035-11-11'
   };
 
+  const ONE_DAY_MS = 1000 * 60 * 60 * 24;
+  const RAMADAN_DURATION_DAYS = 30;
+
   /**
-   * Get Ramadan start date for a given year
-   * @param {number} year - Gregorian year
-   * @returns {Date|null}
+   * Get the start date of Ramadan for a given Gregorian year.
+   * @param {number} year
+   * @returns {Date}
    */
   function getRamadanStartDate(year) {
     if (RAMADAN_DATES[year]) {
       return new Date(RAMADAN_DATES[year] + 'T00:00:00');
     }
-    // Fallback: estimate using lunar cycle (approx 11 days earlier each year)
-    // Base: 2024-03-11
+    // Fallback estimation: Ramadan shifts ~11 days earlier each Gregorian year.
     const baseYear = 2024;
     const baseDate = new Date('2024-03-11T00:00:00');
     const yearsDiff = year - baseYear;
     const estimated = new Date(baseDate);
-    estimated.setDate(estimated.getDate() - (yearsDiff * 11));
+    estimated.setDate(estimated.getDate() - yearsDiff * 11);
     return estimated;
   }
 
   /**
-   * Calculate days remaining until Ramadan
-   * @param {Date} [fromDate] - Optional reference date (defaults to now)
-   * @returns {object} - { daysRemaining, ramadanDate, isRamadan, message }
+   * Get the countdown to the next Ramadan.
+   * @param {Date} [fromDate] - optional reference date (defaults to now)
+   * @returns {{
+   *   daysRemaining: number,
+   *   ramadanDate: Date,
+   *   isRamadan: boolean,
+   *   dayOfRamadan: number|null,
+   *   ramadanYear: number,
+   *   message: string
+   * }}
    */
   function getRamadanCountdown(fromDate) {
     const now = fromDate || new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-    // Find the next Ramadan (could be this year or next)
     let year = today.getFullYear();
     let ramadanStart = getRamadanStartDate(year);
+    let ramadanEnd = new Date(ramadanStart);
+    ramadanEnd.setDate(ramadanEnd.getDate() + RAMADAN_DURATION_DAYS);
 
-    // If Ramadan already started this year, check if we're still in it (30 days)
-    const ramadanEnd = new Date(ramadanStart);
-    ramadanEnd.setDate(ramadanEnd.getDate() + 30);
-
+    // Currently inside Ramadan?
     if (today >= ramadanStart && today < ramadanEnd) {
-      const dayOfRamadan = Math.floor((today - ramadanStart) / (1000 * 60 * 60 * 24)) + 1;
+      const dayOfRamadan =
+        Math.floor((today - ramadanStart) / ONE_DAY_MS) + 1;
       return {
         daysRemaining: 0,
         ramadanDate: ramadanStart,
         isRamadan: true,
         dayOfRamadan: dayOfRamadan,
-        message: `Ramadan Mubarak! Day ${dayOfRamadan} of Ramadan.`
+        ramadanYear: year,
+        message: `Ramadan Mubarak! Day ${dayOfRamadan} of Ramadan ${year}.`
       };
     }
 
-    // If Ramadan has passed this year, use next year
+    // Ramadan already over this year? Move to next year.
     if (today >= ramadanEnd) {
       year += 1;
       ramadanStart = getRamadanStartDate(year);
     }
 
-    // Calculate days remaining
     const diffMs = ramadanStart - today;
-    const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    const daysRemaining = Math.ceil(diffMs / ONE_DAY_MS);
+
+    let message;
+    if (daysRemaining === 0) {
+      message = `Ramadan ${year} starts today!`;
+    } else if (daysRemaining === 1) {
+      message = `Ramadan ${year} starts tomorrow!`;
+    } else {
+      message = `${daysRemaining} days remaining until Ramadan ${year}`;
+    }
 
     return {
       daysRemaining: daysRemaining,
       ramadanDate: ramadanStart,
       isRamadan: false,
       dayOfRamadan: null,
-      message: daysRemaining === 1
-        ? 'Ramadan starts tomorrow!'
-        : `${daysRemaining} days remaining until Ramadan ${year}`
+      ramadanYear: year,
+      message: message
     };
   }
 
-  // Export for Node.js / CommonJS
+  // CommonJS export (for Node.js)
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { getRamadanCountdown, getRamadanStartDate };
   }
 
-  // Expose globally for browser / fetch usage
+  // Browser global
   global.RamadanCountdown = {
     getRamadanCountdown: getRamadanCountdown,
     getRamadanStartDate: getRamadanStartDate
   };
-
 })(typeof window !== 'undefined' ? window : globalThis);
